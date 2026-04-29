@@ -1,0 +1,10 @@
+spring-boot-api/target/
+wxauto-bot/wx4py.log
+
+.DS_Store
+Thumbs.db
+
+.idea/
+.vscode/
+
+*.log

@@ -1,0 +1,10 @@
+server:
+  port: 8080
+
+llm:
+  # API 中转站地址（如: https://api.openai-proxy.com/v1）
+  base-url: ${LLM_BASE_URL:https://api.deepseek.com/v1}
+  # API Key
+  api-key: ${LLM_API_KEY:your-api-key-here}
+  # 模型名称（如: deepseek-chat, gpt-4o-mini, claude-3-haiku 等）
+  model: ${LLM_MODEL:deepseek-chat}
