@@ -10,6 +10,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -70,7 +72,14 @@ public class BotService {
             }
             return filter.filter(rawReply);
         } catch (Exception e) {
-            log.error("调用 LLM API 失败: {}", e.getMessage());
+            log.error(
+                "调用 LLM API 失败: type={}, baseUrl={}, model={}, message={}",
+                e.getClass().getSimpleName(),
+                config.getBaseUrl(),
+                config.getModel(),
+                e.getMessage(),
+                e
+            );
             return getDefaultReply();
         }
     }
@@ -95,9 +104,10 @@ public class BotService {
         requestBody.put("max_tokens", 200);
 
         String jsonBody = objectMapper.writeValueAsString(requestBody);
+        String requestUrl = buildChatCompletionsUrl();
 
         Request request = new Request.Builder()
-            .url(config.getBaseUrl() + "/chat/completions")
+            .url(requestUrl)
             .addHeader("Authorization", "Bearer " + config.getApiKey())
             .addHeader("Content-Type", "application/json")
             .post(RequestBody.create(MediaType.parse("application/json"), jsonBody))
@@ -106,7 +116,8 @@ public class BotService {
         Response response = httpClient.newCall(request).execute();
 
         if (!response.isSuccessful()) {
-            throw new IOException("API 请求失败: " + response.code());
+            String errorBody = response.body() != null ? response.body().string() : "";
+            throw new IOException("API 请求失败: code=" + response.code() + ", body=" + errorBody);
         }
 
         String responseBody = response.body().string();
@@ -118,6 +129,31 @@ public class BotService {
         }
 
         throw new IOException("API 返回格式异常");
+    }
+
+    private String buildChatCompletionsUrl() {
+        String baseUrl = config.getBaseUrl();
+        if (baseUrl == null || baseUrl.trim().isEmpty()) {
+            throw new IllegalStateException("LLM_BASE_URL 未配置");
+        }
+
+        String normalized = baseUrl.trim();
+        if (normalized.endsWith("/")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+
+        try {
+            URI uri = new URI(normalized);
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            if (scheme == null || host == null || (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))) {
+                throw new IllegalStateException("LLM_BASE_URL 格式无效，必须是完整的 http/https 地址，例如 https://api.deepseek.com/v1");
+            }
+        } catch (URISyntaxException e) {
+            throw new IllegalStateException("LLM_BASE_URL 不是合法 URL: " + normalized, e);
+        }
+
+        return normalized + "/chat/completions";
     }
 
     private String getDefaultReply() {

@@ -1,5 +1,6 @@
 spring-boot-api/target/
 wxauto-bot/wx4py.log
+wxauto-bot/@AutomationLog.txt
 
 .DS_Store
 Thumbs.db
